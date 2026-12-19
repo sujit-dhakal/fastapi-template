@@ -1,0 +1,134 @@
+[project]
+name = "fastapi-template"
+version = "0.1.0"
+description = "Production-ready FastAPI backend template using Clean Architecture."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "fastapi>=0.168.3",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.5,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
+
+# ---------------------------------------------------------------- Ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "N",        # pep8-naming
+    "SIM",      # simplify
+    "C4",       # comprehensions
+    "RUF",      # ruff-specific
+    "ASYNC",    # async pitfalls
+    "S",        # bandit security checks
+    "PT",       # pytest style
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+# ---------------------------------------------------------------- MyPy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["app", "tests"]
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+# ---------------------------------------------------------------- Pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+markers = [
+    "unit: fast tests without I/O",
+    "integration: tests that need PostgreSQL or the ASGI app",
+    "e2e: full-stack tests through HTTP to PostgreSQL",
+]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "class .*\\(Protocol\\):",
+    "\\.\\.\\.",
+]
+
+# ---------------------------------------------------------------- Import Linter
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Clean Architecture layers (outer may import inner, never the reverse)"
+type = "layers"
+layers = [
+    "app.main",
+    "app.presentation",
+    "app.infrastructure | app.core",
+    "app.application",
+    "app.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain and Application stay framework-free"
+type = "forbidden"
+source_modules = ["app.domain", "app.application"]
+forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "pydantic_settings", "asyncpg", "starlette"]
+
+[[tool.importlinter.contracts]]
+name = "Routers and schemas do not touch Infrastructure (only dependencies.py wires it)"
+type = "forbidden"
+source_modules = ["app.presentation.api.v1"]
+forbidden_modules = ["app.infrastructure"]
+# Routers import providers from presentation.api.dependencies, which wires infrastructure.
+allow_indirect_imports = "True"
+
+[[tool.importlinter.contracts]]
+name = "Core does not depend on Infrastructure or Presentation"
+type = "forbidden"
+source_modules = ["app.core"]
+forbidden_modules = ["app.infrastructure", "app.presentation"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "import-linter>=2.18",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]
